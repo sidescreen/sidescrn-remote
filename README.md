@@ -2,15 +2,17 @@
 
 Connect a SideScreen host to a browser on a different network. Deploy this Worker to **your own Cloudflare account**. The host makes outbound connections, so you do not need inbound port forwarding, a public IP, or an extra app on the tablet.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/sidescreen/sidescrn-remote)
-
 [中文说明](#中文说明)
 
 ## Deploy
 
-1. Click **Deploy to Cloudflare** above and connect your Git provider. The [deployment wizard](https://developers.cloudflare.com/workers/platform/deploy-buttons/) asks for one secret, `HOST_SECRET`. Choose your own value of 6–512 printable ASCII characters without spaces. Use a unique, hard-to-guess value. Keep the default deploy command.
-2. Open **Remote** in SideScreen. Enter the HTTPS Worker origin, for example `https://sidescrn-remote.example.workers.dev`, and the same host secret. Select **Save and enable**. The Worker root returns 404. Use the link or QR code shown in SideScreen.
-3. Open the link in the other device's browser. Request a display, compare the six-digit pairing codes and approve the request on the host. Remote video requires H.264 on both devices. Local connections work independently.
+1. [**Fork on GitHub**](https://github.com/sidescreen/sidescrn-remote/fork). Select your account, keep the name `sidescrn-remote` and click **Create fork**. If you already have a copy, use it.
+2. Open [**Workers & Pages**](https://dash.cloudflare.com/?to=/:account/workers-and-pages) in Cloudflare. Choose **Create application → GitHub**. When GitHub asks which repositories Cloudflare can access, choose **Only select repositories** and select your fork, `<your-account>/sidescrn-remote`. If the fork is missing, [configure the Cloudflare Workers & Pages app](https://github.com/settings/installations) to include it.
+3. Back in Cloudflare, select your fork. Keep the Worker name `sidescrn-remote` to match `wrangler.jsonc`. Leave the build command empty, use `npx wrangler deploy` as the deploy command and select **Save and Deploy**.
+4. Open the deployed Worker and go to **Settings → Variables and Secrets → Add**. Select **Secret**, name it `HOST_SECRET`, enter your own value and click **Deploy**. Use 6–512 printable ASCII characters without spaces. Keep it private. [Build variables](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) are unavailable to the running Worker.
+5. In SideScreen, open **Remote**. Enter the Worker's HTTPS address, for example `https://sidescrn-remote.example.workers.dev`, and the same host secret. Select **Save and enable**.
+
+Open the link or QR code shown in SideScreen on the other device. The Worker root returns 404 by design. Request a display, compare the six-digit pairing codes and approve the request on the host. Remote video requires H.264 on both devices. Local connections work independently.
 
 ## Optional TURN relay
 
@@ -48,9 +50,13 @@ npm run deploy -- --secrets-file .dev.vars
 
 ## 中文说明
 
-1. 点击页首 **Deploy to Cloudflare**，只需自己设置主机密钥 `HOST_SECRET`。长度为 6 至 512 位，可用英文字母、数字和英文符号，不含空格。建议用难猜的独立密钥。
-2. 在 SideScreen 的「远程连接」填写部署后的 HTTPS 根地址和同一个主机密钥，点「保存并启用」。直接访问根地址会返回 404，请使用应用生成的邀请链接或二维码。
-3. 副屏浏览器申请连接，在主机核对六位配对码后批准。外网仅使用 H.264，主机需允许 IPv4 UDP 出站。
+1. [**在 GitHub 上 Fork 仓库**](https://github.com/sidescreen/sidescrn-remote/fork)。选择自己的账号，保留仓库名 `sidescrn-remote`，点 **Create fork**。已有副本可跳过这一步。
+2. 打开 Cloudflare 的 [**Workers & Pages**](https://dash.cloudflare.com/?to=/:account/workers-and-pages)，选 **Create application → GitHub**。GitHub 询问仓库访问权限时，选 **Only select repositories**，只勾选 `你的账号/sidescrn-remote`。若看不到副本，前往 [GitHub 应用设置](https://github.com/settings/installations)，在 **Cloudflare Workers & Pages → Configure** 中添加该仓库。
+3. 回到 Cloudflare，选择刚 Fork 的仓库。Worker 名称保留 `sidescrn-remote`，须与 `wrangler.jsonc` 一致。构建命令留空，部署命令用 `npx wrangler deploy`，点 **Save and Deploy**。
+4. 部署完成后，进入该 Worker 的 **Settings → Variables and Secrets → Add**。类型选 **Secret**，名称填 `HOST_SECRET`，值由你自己设置，点 **Deploy**。密钥长度为 6 至 512 位，可用英文字母、数字和英文符号，不含空格。请勿将密钥写进仓库或填在构建页面，Worker 运行时读不到[构建变量](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)。
+5. 在 SideScreen 的「远程连接」填写 Worker 的 HTTPS 根地址和同一个主机密钥，点「保存并启用」。
+
+用副屏扫码或打开 SideScreen 生成的邀请链接。直接访问 Worker 根地址会返回 404。副屏申请连接后，在主机核对六位配对码并批准。外网仅使用 H.264，主机需允许 IPv4 UDP 出站。
 
 ### 可选的 TURN 中转
 

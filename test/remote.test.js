@@ -64,6 +64,7 @@ test('private routes require host credentials and public rooms only expose viewe
 
 test('valid host secrets allow STUN without TURN, and partial TURN settings fail locally', async () => {
     const cases = [
+        [{}, 403], // A fresh Git import has no runtime secret until the owner sets it.
         [{ HOST_SECRET: 'abcde' }, 403],
         [{ HOST_SECRET: 'ab cde' }, 403],
         [{ HOST_SECRET: 'ABC!23' }, 200],
