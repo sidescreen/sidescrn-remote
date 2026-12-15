@@ -7,13 +7,13 @@ import { convertV4MiniflareOptions, Miniflare, Response } from 'miniflare';
 const origin = 'https://remote.example';
 const id = () => randomBytes(16).toString('hex');
 const secret = id(), turnKey = id(), turnToken = id();
-const auth = room => ({ Authorization: 'Bearer ' + secret, 'X-SideScreen-Room': room });
+const auth = (room, key = secret) => ({ Authorization: 'Bearer ' + key, 'X-SideScreen-Room': room });
 const turnCalls = [];
-const worker = new Miniflare(convertV4MiniflareOptions({
+const createWorker = bindings => new Miniflare(convertV4MiniflareOptions({
     modules: true,
     scriptPath: 'src/index.js',
     compatibilityDate: '2026-05-20',
-    bindings: { HOST_SECRET: secret, TURN_KEY_ID: turnKey, TURN_KEY_API_TOKEN: turnToken },
+    bindings,
     durableObjects: { ROOMS: 'Room' },
     outboundService: async request => {
         turnCalls.push([request.url, request.method, request.headers.get('Authorization'), await request.json()]);
@@ -25,6 +25,7 @@ const worker = new Miniflare(convertV4MiniflareOptions({
         ] }, { status: 201 });
     },
 }));
+const worker = createWorker({ HOST_SECRET: secret, TURN_KEY_ID: turnKey, TURN_KEY_API_TOKEN: turnToken });
 after(() => worker.dispose());
 
 const request = (path, init) => worker.dispatchFetch(origin + path, init);
@@ -48,6 +49,7 @@ test('private routes require host credentials and public rooms only expose viewe
     const room = id();
     assert.equal((await request('/host', { headers: { Upgrade: 'websocket' } })).status, 403);
     assert.equal((await request('/ice', { method: 'POST', headers: auth('invalid') })).status, 403);
+    assert.equal((await request('/ice', { method: 'POST', headers: auth(room, id()) })).status, 403);
     assert.equal((await request('/pending/' + id(), { headers: { ...auth(room), Authorization: 'Bearer ' + id() } })).status, 403);
     assert.equal((await request('/r/' + room + '/transfer')).status, 403);
     assert.equal((await request('/r/' + room + '/?q=' + 'x'.repeat(4097))).status, 414);
@@ -58,6 +60,36 @@ test('private routes require host credentials and public rooms only expose viewe
     const denied = await request('/r/' + room + '/connect', { headers: { Upgrade: 'websocket', Origin: 'https://elsewhere.example' } });
     assert.equal(denied.status, 403);
     assert.equal((await request('/r/' + room + '/')).status, 503);
+});
+
+test('valid host secrets allow STUN without TURN, and partial TURN settings fail locally', async () => {
+    const cases = [
+        [{ HOST_SECRET: 'abcde' }, 403],
+        [{ HOST_SECRET: 'ab cde' }, 403],
+        [{ HOST_SECRET: 'ABC!23' }, 200],
+        [{ HOST_SECRET: 'x'.repeat(512) }, 200],
+        [{ HOST_SECRET: 'x'.repeat(513) }, 403],
+        [{ HOST_SECRET: secret, TURN_KEY_ID: '', TURN_KEY_API_TOKEN: '' }, 200],
+        [{ HOST_SECRET: secret, TURN_KEY_ID: turnKey }, 503],
+        [{ HOST_SECRET: secret, TURN_KEY_API_TOKEN: turnToken }, 503],
+    ];
+    for (const [bindings, status] of cases) {
+        const instance = createWorker(bindings);
+        try {
+            const headers = auth(id(), bindings.HOST_SECRET);
+            const response = await instance.dispatchFetch(origin + '/ice', { method: 'POST', headers });
+            assert.equal(response.status, status);
+            if (status === 200) {
+                assert.equal(response.headers.get('cache-control'), 'no-store');
+                assert.deepEqual(await response.json(), [
+                    { urls: ['stun:stun.cloudflare.com:3478'], username: '', credential: '' },
+                ]);
+            }
+        } finally {
+            await instance.dispose();
+        }
+    }
+    assert.equal(turnCalls.length, 0);
 });
 
 test('only short-lived ICE credentials go to the host and TURN errors cannot expose secrets', async () => {

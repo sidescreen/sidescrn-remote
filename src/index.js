@@ -12,20 +12,24 @@ const viewerPath = /^\/r\/([a-f0-9]{32})(\/(?:viewer\.js|brand-mark\.png|display
 const hostPath = /^\/(?:host|ice|(?:peer|pending)\/[a-f0-9]{32})$/;
 
 function authorized(secret, header) {
-    if (!secret || !/^[!-~]{32,512}$/.test(secret)) return false;
+    if (!secret || !/^[!-~]{6,512}$/.test(secret)) return false;
     const expected = encoder.encode('Bearer ' + secret);
     const actual = encoder.encode(header ?? '');
     return actual.length === expected.length && crypto.subtle.timingSafeEqual(expected, actual);
 }
 
 async function iceServers(env) {
-    if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return empty(503);
-    const url = 'https://rtc.live.cloudflare.com/v1/turn/keys/' + encodeURIComponent(env.TURN_KEY_ID)
+    const key = env.TURN_KEY_ID?.trim(), token = env.TURN_KEY_API_TOKEN?.trim();
+    if (!key && !token) {
+        return Response.json([{ urls: ['stun:stun.cloudflare.com:3478'], username: '', credential: '' }], { headers: noStore });
+    }
+    if (!key || !token) return empty(503);
+    const url = 'https://rtc.live.cloudflare.com/v1/turn/keys/' + encodeURIComponent(key)
         + '/credentials/generate-ice-servers';
     try {
         const response = await fetch(url, {
             method: 'POST',
-            headers: { Authorization: 'Bearer ' + env.TURN_KEY_API_TOKEN, 'Content-Type': 'application/json' },
+            headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
             body: JSON.stringify({ ttl: 86400 }),
             redirect: 'manual',
             signal: AbortSignal.timeout(4000),
