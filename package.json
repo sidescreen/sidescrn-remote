@@ -1,0 +1,31 @@
+{
+  "name": "sidescrn-remote",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "deploy": "wrangler deploy",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "miniflare": "5.20261201.0-beta",
+    "wrangler": "4.171.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "HOST_SECRET": {
+        "description": "Generate a random key with `openssl rand -hex 32`. Paste the same key into the SideScreen host. Never share this key with viewers."
+      },
+      "TURN_KEY_ID": {
+        "description": "Create a TURN key under Cloudflare Realtime → TURN Server. Copy the key ID (`uid`) here."
+      },
+      "TURN_KEY_API_TOKEN": {
+        "description": "Paste the secret shown when creating the TURN key. Do not enter your Cloudflare account API token."
+      }
+    }
+  }
+}
